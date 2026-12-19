@@ -1,6 +1,6 @@
 {
-  "name": "MacroLens \u2014 Protein & Macro Calculator",
-  "short_name": "MacroLens",
+  "name": "myPlate \u2014 Macro, Sugar & Label Scanner",
+  "short_name": "myPlate",
   "description": "Track daily & monthly protein, calories, macros, and custom nutrition labels.",
   "start_url": "./index.html",
   "display": "standalone",
