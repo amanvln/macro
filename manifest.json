@@ -1,11 +1,12 @@
 {
+  "id": "./?v=6",
   "name": "myPlate \u2014 Macro, Sugar & Label Scanner",
   "short_name": "myPlate",
-  "description": "Track daily & monthly protein, calories, macros, and custom nutrition labels.",
-  "start_url": "./index.html",
+  "description": "Track daily & monthly macros, sugar, per-100g saved foods by category, nutrition label OCR, and custom gram/decimal portions.",
+  "start_url": "./index.html?v=6",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#059669",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "orientation": "portrait-primary",
   "icons": [
     {

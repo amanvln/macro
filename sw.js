@@ -1,4 +1,4 @@
-const CACHE_NAME = 'myplate-v5';
+const CACHE_NAME = 'myplate-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -23,15 +23,41 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
+
+  const isDocOrManifest =
+    event.request.mode === 'navigate' ||
+    reqUrl.pathname.endsWith('.html') ||
+    reqUrl.pathname.endsWith('.json') ||
+    reqUrl.pathname.endsWith('/');
+
+  if (isDocOrManifest) {
+    // Network-first so deployed updates always show up right away
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then((resp) => {
+          if (resp && resp.status === 200) {
+            const copy = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first for static icons
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((resp) => {
-        if (resp && resp.status === 200 && resp.type === 'basic') {
+    caches.match(event.request).then((cached) =>
+      cached || fetch(event.request).then((resp) => {
+        if (resp && resp.status === 200) {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return resp;
-      }).catch(() => cached);
-    })
+      }).catch(() => cached)
+    )
   );
 });
