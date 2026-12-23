@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#059669" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta id="themeColorMeta" name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="myPlate" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>myPlate — Smart Macro, Sugar & Label Scanner</title>
@@ -14,11 +14,29 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <style>
+    html, body {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-y: none;
+    }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
       transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    header.app-header {
+      background-color: #ffffff;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    nav[aria-label="App navigation"] {
+      background-color: #ffffff;
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+    }
+    @media (max-width: 768px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
     }
     .nutrition-label {
       font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -53,7 +71,7 @@
     }
     body.dark-theme header,
     body.dark-theme nav[aria-label="App navigation"] {
-      background-color: rgba(15, 23, 42, 0.95) !important;
+      background-color: #0f172a !important;
       border-color: #1e293b !important;
     }
     body.dark-theme .bg-white {
@@ -188,13 +206,11 @@
   </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 </head>
 <body class="min-h-screen pb-24 lg:pb-10 antialiased selection:bg-emerald-100 selection:text-emerald-900">
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+  <header class="app-header sticky top-0 z-30 bg-white border-b border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -530,14 +546,21 @@
               <!-- Uploaded/Scanned Image Preview -->
               <div id="lblPhotoPreviewWrap" class="hidden space-y-2">
                 <img id="lblPhotoPreview" src="" alt="Scanned nutrition label" class="max-w-full max-h-52 mx-auto rounded-xl border border-slate-200 object-contain bg-white" />
-                <div class="flex items-center justify-between gap-2">
-                  <button id="rescanOcrBtn" type="button" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Re-scan Text
-                  </button>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <button id="rescanOcrBtn" type="button" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+                      <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Re-scan Text
+                    </button>
+                    <label class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <input id="ocrHighContrastToggle" type="checkbox" checked class="rounded border-slate-300 text-emerald-600" />
+                      <span>High-Contrast</span>
+                    </label>
+                  </div>
                   <button id="removeLblPhotoBtn" type="button" class="text-xs text-rose-600 hover:text-rose-800 font-semibold inline-flex items-center gap-1">
                     <i data-lucide="x" class="w-3.5 h-3.5"></i> Remove Photo
                   </button>
                 </div>
+                <div id="ocrQualityBanner" class="hidden text-[11px] rounded-lg px-2.5 py-1.5 bg-amber-50 border border-amber-200 text-amber-900"></div>
                 <details id="ocrRawDetails" class="hidden text-[11px] bg-white rounded-lg border border-slate-200 p-2">
                   <summary class="cursor-pointer font-semibold text-slate-600">View raw scanned label text</summary>
                   <pre id="ocrRawText" class="mt-1.5 whitespace-pre-wrap text-[10px] text-slate-500 max-h-28 overflow-y-auto"></pre>
@@ -554,18 +577,20 @@
               <div class="sm:col-span-2">
                 <label for="lblCategory" class="block text-xs font-semibold text-slate-700 mb-1">Category (for Closest Avg)</label>
                 <select id="lblCategory" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
-                  <option value="Snacks & Packaged">Snacks &amp; Packaged</option>
+                  <option value="Dairy">Dairy</option>
                   <option value="Grains & Breads">Grains &amp; Breads</option>
                   <option value="Eggs, Meat & Fish">Eggs, Meat &amp; Fish</option>
-                  <option value="Dairy">Dairy</option>
                   <option value="Dals & Legumes">Dals &amp; Legumes</option>
                   <option value="Fruits & Nuts">Fruits &amp; Nuts</option>
+                  <option value="Snacks & Packaged" selected>Snacks &amp; Packaged</option>
+                  <option value="Beverages">Beverages</option>
+                  <option value="Others">Others</option>
                 </select>
               </div>
             </div>
 
-            <!-- Serving Size & Basis -->
-            <div class="grid grid-cols-3 gap-2.5">
+            <!-- Serving Size, Basis & Custom Grams / Decimal Multiplier -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
                 <label for="lblBasis" class="block text-[11px] font-semibold text-slate-600 mb-1">Label Values Are</label>
                 <select id="lblBasis" class="w-full px-2.5 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl">
@@ -574,12 +599,19 @@
                 </select>
               </div>
               <div>
-                <label for="lblServingGrams" class="block text-[11px] font-semibold text-slate-600 mb-1">Serving Size (g)</label>
-                <input id="lblServingGrams" type="number" min="1" step="1" value="30" class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
+                <label for="lblServingGrams" class="block text-[11px] font-semibold text-slate-600 mb-1">Weight on Label (g)</label>
+                <input id="lblServingGrams" type="number" min="1" step="0.1" inputmode="decimal" value="100" class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
               </div>
               <div>
-                <label for="lblQty" class="block text-[11px] font-semibold text-slate-600 mb-1">Servings Eaten</label>
-                <input id="lblQty" type="number" min="0.25" step="0.25" value="1" class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
+                <label for="lblLogMode" class="block text-[11px] font-semibold text-slate-600 mb-1">Log By</label>
+                <select id="lblLogMode" class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="servings">× Multiplier</option>
+                  <option value="grams">Exact Grams (g)</option>
+                </select>
+              </div>
+              <div>
+                <label id="lblQtyLabel" for="lblQty" class="block text-[11px] font-semibold text-slate-600 mb-1">Amount (×)</label>
+                <input id="lblQty" type="number" min="0.01" step="0.01" inputmode="decimal" value="1" class="w-full px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
               </div>
             </div>
 
@@ -673,6 +705,11 @@
               </div>
             </div>
 
+            <!-- Auto-Convert to Per-100g Save Notice -->
+            <div id="per100gSavePreview" class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 text-[11px] text-emerald-900">
+              Saves automatically in <strong>Per 100g</strong> format.
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button id="addLabelToLogBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition shadow-sm flex items-center justify-center gap-1.5">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -718,10 +755,14 @@
             </div>
           </div>
 
-          <!-- PANEL D: SAVED PRODUCTS -->
+          <!-- PANEL D: SAVED PRODUCTS (Grouped by Category, Per 100g Base) -->
           <div id="panelSaved" class="hidden p-4 space-y-3">
-            <p class="text-xs text-slate-500">Scanned snacks &amp; custom products saved to your account.</p>
-            <div id="savedProductsList" class="space-y-2 max-h-[480px] overflow-y-auto"></div>
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs text-slate-500">Saved foods (auto-normalized to <strong>per 100g</strong>) grouped by category.</p>
+              <button id="savedAddNewBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0">+ New</button>
+            </div>
+            <div id="savedCategoryChips" class="flex flex-wrap gap-1.5"></div>
+            <div id="savedProductsList" class="space-y-3 max-h-[480px] overflow-y-auto pr-0.5"></div>
           </div>
         </div>
 
@@ -1056,10 +1097,18 @@
             </select>
           </div>
           <div>
-            <label for="editQty" class="block text-xs font-semibold text-slate-700 mb-1">Servings</label>
-            <input id="editQty" type="number" min="0.25" step="0.25" class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
+            <div class="flex items-center justify-between mb-1">
+              <label for="editQty" class="text-xs font-semibold text-slate-700">Multiplier (×)</label>
+              <span id="editGramsHint" class="text-[10px] font-semibold text-emerald-700"></span>
+            </div>
+            <input id="editQty" type="number" min="0.01" step="0.01" inputmode="decimal" class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl" />
           </div>
         </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <label for="editGramsInput" class="text-xs font-semibold text-slate-700 shrink-0">Or Exact Grams (g)</label>
+          <input id="editGramsInput" type="number" min="1" step="1" inputmode="decimal" placeholder="e.g. 150" class="w-28 px-2.5 py-1.5 text-sm font-bold bg-white border border-emerald-300 rounded-lg text-right" />
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div>
             <label for="editCal" class="block text-[11px] font-semibold text-indigo-700 mb-1">Cal / serving</label>
@@ -1107,6 +1156,52 @@
     </div>
   </div>
 
+  <!-- Modal: Custom Portion Picker (Grams or Decimal Multiplier) -->
+  <div id="amountPickerModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="apFoodName" class="text-base font-bold text-slate-900 truncate">Select Portion</h3>
+          <p id="apBaseDesc" class="text-xs text-slate-500">Base: 100g</p>
+        </div>
+        <button id="closeAmountPickerBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Mode Toggle: Grams vs Multiplier -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+        <button id="apModeGramsBtn" type="button" class="py-2 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs">Exact Grams (g)</button>
+        <button id="apModeMultBtn" type="button" class="py-2 rounded-lg text-xs font-bold transition text-slate-600">Multiplier (×)</button>
+      </div>
+
+      <!-- Custom Decimal / Grams Input -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label id="apInputLabel" for="apAmountInput" class="text-xs font-semibold text-slate-700">Enter Grams</label>
+          <span id="apEquivalentText" class="text-xs font-semibold text-emerald-700">= 1.00×</span>
+        </div>
+        <div class="relative">
+          <input id="apAmountInput" type="number" min="0.01" step="0.01" inputmode="decimal" value="100" class="w-full px-3.5 py-2.5 pr-12 text-lg font-extrabold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+          <span id="apUnitSuffix" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">g</span>
+        </div>
+        <div id="apQuickChips" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
+      <!-- Live Calculated Nutrients -->
+      <div class="grid grid-cols-5 gap-1.5 text-center">
+        <div class="p-2 rounded-xl bg-indigo-50/70"><div class="text-[10px] text-indigo-700 font-semibold">Cal</div><div id="apPrevCal" class="text-xs font-extrabold text-slate-900">0</div></div>
+        <div class="p-2 rounded-xl bg-emerald-50/70"><div class="text-[10px] text-emerald-700 font-semibold">Pro</div><div id="apPrevPro" class="text-xs font-extrabold text-slate-900">0g</div></div>
+        <div class="p-2 rounded-xl bg-amber-50/70"><div class="text-[10px] text-amber-700 font-semibold">Carb</div><div id="apPrevCarb" class="text-xs font-extrabold text-slate-900">0g</div></div>
+        <div class="p-2 rounded-xl bg-fuchsia-50/70"><div class="text-[10px] text-fuchsia-700 font-semibold">Sug</div><div id="apPrevSug" class="text-xs font-extrabold text-slate-900">0g</div></div>
+        <div class="p-2 rounded-xl bg-rose-50/70"><div class="text-[10px] text-rose-700 font-semibold">Fat</div><div id="apPrevFat" class="text-xs font-extrabold text-slate-900">0g</div></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelAmountPickerBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600">Cancel</button>
+        <button id="confirmAmountPickerBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">+ Mark Food</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Install myPlate App -->
   <div id="installModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
@@ -1134,7 +1229,7 @@
   </div>
 
   <!-- Mobile App Bottom Navigation Bar (4 Dedicated Pages) -->
-  <nav aria-label="App navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pt-1.5 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+  <nav aria-label="App navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-2 pt-1.5 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
     <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
       <button id="mobNavToday" type="button" class="flex flex-col items-center justify-center py-1 rounded-xl text-emerald-700 font-bold text-[11px] gap-0.5">
         <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
@@ -1163,32 +1258,36 @@
     // 1. GROUNDED REFERENCE FOOD DATABASE (with Verified Sugar Values)
     // =========================================================================
     const FOOD_DB = [
-      { id: 'chicken_breast', name: 'Chicken Breast (Cooked, Skinless)', category: 'Eggs, Meat & Fish', servingLabel: '100 g', servingGrams: 100, unitCount: 1, calories: 165, protein: 31.0, carbs: 0.0, sugar: 0.0, fat: 3.6, fiber: 0.0, sodium: 74, source: 'USDA' },
-      { id: 'whole_egg', name: 'Whole Egg (Hard-Boiled)', category: 'Eggs, Meat & Fish', servingLabel: '1 large (50g)', servingGrams: 50, unitCount: 1, calories: 78, protein: 6.3, carbs: 0.4, sugar: 0.4, fat: 4.8, fiber: 0.0, sodium: 62, source: 'USDA' },
-      { id: 'egg_white', name: 'Egg White (Boiled)', category: 'Eggs, Meat & Fish', servingLabel: '1 large (33g)', servingGrams: 33, unitCount: 1, calories: 17, protein: 3.6, carbs: 0.2, sugar: 0.2, fat: 0.0, fiber: 0.0, sodium: 55, source: 'USDA' },
-      { id: 'white_rice', name: 'White Rice (Cooked)', category: 'Grains & Breads', servingLabel: '1 cup (150g)', servingGrams: 150, unitCount: 1, calories: 205, protein: 4.5, carbs: 45.0, sugar: 0.1, fat: 0.4, fiber: 0.6, sodium: 2, source: 'USDA' },
-      { id: 'roti', name: 'Roti / Chapati (Whole Wheat)', category: 'Grains & Breads', servingLabel: '1 medium (40g)', servingGrams: 40, unitCount: 1, calories: 95, protein: 3.2, carbs: 15.0, sugar: 0.4, fat: 2.0, fiber: 2.0, sodium: 110, source: 'Default' },
-      { id: 'idli', name: 'Idli (Plain Steamed)', category: 'Grains & Breads', servingLabel: '1 medium (40g)', servingGrams: 40, unitCount: 1, calories: 50, protein: 2.0, carbs: 9.0, sugar: 0.2, fat: 0.4, fiber: 0.8, sodium: 85, source: 'Default' },
-      { id: 'dosa', name: 'Plain Dosa', category: 'Grains & Breads', servingLabel: '1 medium (70g)', servingGrams: 70, unitCount: 1, calories: 120, protein: 3.0, carbs: 18.0, sugar: 0.5, fat: 3.5, fiber: 1.0, sodium: 180, source: 'Default' },
-      { id: 'oats', name: 'Oats (Dry, Rolled)', category: 'Grains & Breads', servingLabel: '1/2 cup (40g)', servingGrams: 40, unitCount: 1, calories: 150, protein: 5.5, carbs: 27.0, sugar: 0.4, fat: 2.5, fiber: 4.0, sodium: 2, source: 'Default' },
-      { id: 'toor_dal', name: 'Toor Dal (Cooked)', category: 'Dals & Legumes', servingLabel: '1 katori (150g)', servingGrams: 150, unitCount: 1, calories: 150, protein: 9.0, carbs: 22.0, sugar: 1.5, fat: 2.5, fiber: 4.0, sodium: 210, source: 'Default' },
-      { id: 'rajma', name: 'Rajma Curry (Cooked)', category: 'Dals & Legumes', servingLabel: '1 cup (150g)', servingGrams: 150, unitCount: 1, calories: 225, protein: 14.0, carbs: 35.0, sugar: 2.0, fat: 2.5, fiber: 7.0, sodium: 240, source: 'Default' },
-      { id: 'soya_chunks', name: 'Soya Chunks (Cooked)', category: 'Dals & Legumes', servingLabel: '1 cup (100g)', servingGrams: 100, unitCount: 1, calories: 110, protein: 15.0, carbs: 8.0, sugar: 1.0, fat: 0.5, fiber: 4.0, sodium: 10, source: 'Default' },
-      { id: 'paneer', name: 'Paneer (Full-Fat)', category: 'Dairy', servingLabel: '100 g', servingGrams: 100, unitCount: 1, calories: 265, protein: 18.0, carbs: 3.0, sugar: 2.0, fat: 20.0, fiber: 0.0, sodium: 22, source: 'Default' },
-      { id: 'greek_yogurt', name: 'Greek Yogurt / Hung Curd (Nonfat)', category: 'Dairy', servingLabel: '100 g', servingGrams: 100, unitCount: 1, calories: 61, protein: 10.3, carbs: 3.6, sugar: 3.6, fat: 0.4, fiber: 0.0, sodium: 36, source: 'USDA' },
-      { id: 'curd', name: 'Curd / Dahi (Regular)', category: 'Dairy', servingLabel: '1 katori (100g)', servingGrams: 100, unitCount: 1, calories: 60, protein: 3.5, carbs: 5.0, sugar: 4.7, fat: 3.0, fiber: 0.0, sodium: 45, source: 'Default' },
-      { id: 'toned_milk', name: 'Toned Milk', category: 'Dairy', servingLabel: '1 glass (250ml)', servingGrams: 250, unitCount: 1, calories: 120, protein: 8.0, carbs: 12.0, sugar: 12.0, fat: 4.5, fiber: 0.0, sodium: 105, source: 'Default' },
-      { id: 'whey_protein', name: 'Whey Protein (1 Scoop)', category: 'Dairy', servingLabel: '1 scoop (30g)', servingGrams: 30, unitCount: 1, calories: 120, protein: 24.0, carbs: 3.0, sugar: 1.5, fat: 1.5, fiber: 0.0, sodium: 130, source: 'Default' },
-      { id: 'banana', name: 'Banana (Raw)', category: 'Fruits & Nuts', servingLabel: '1 medium (118g)', servingGrams: 118, unitCount: 1, calories: 105, protein: 1.3, carbs: 27.0, sugar: 14.4, fat: 0.4, fiber: 3.1, sodium: 1, source: 'USDA' },
-      { id: 'peanuts', name: 'Peanuts (Roasted)', category: 'Fruits & Nuts', servingLabel: '1 oz (30g)', servingGrams: 30, unitCount: 1, calories: 160, protein: 7.0, carbs: 6.0, sugar: 1.2, fat: 14.0, fiber: 2.5, sodium: 5, source: 'Default' },
-      { id: 'almonds', name: 'Almonds', category: 'Fruits & Nuts', servingLabel: '1 oz (28g)', servingGrams: 28, unitCount: 1, calories: 164, protein: 6.0, carbs: 6.1, sugar: 1.2, fat: 14.0, fiber: 3.5, sodium: 0, source: 'USDA' },
-      { id: 'potato_chips', name: 'Potato Chips (Plain Salted)', category: 'Snacks & Packaged', servingLabel: '1 small pack (30g)', servingGrams: 30, unitCount: 1, calories: 160, protein: 1.9, carbs: 16.1, sugar: 0.2, fat: 10.2, fiber: 1.4, sodium: 165, source: 'USDA' },
-      { id: 'marie_biscuit', name: 'Marie Biscuit', category: 'Snacks & Packaged', servingLabel: '5 biscuits (30g)', servingGrams: 30, unitCount: 5, calories: 122, protein: 2.1, carbs: 21.3, sugar: 6.3, fat: 3.3, fiber: 1.2, sodium: 111, source: 'Default' },
-      { id: 'samosa', name: 'Samosa (Medium)', category: 'Snacks & Packaged', servingLabel: '1 piece (90g)', servingGrams: 90, unitCount: 1, calories: 260, protein: 5.0, carbs: 25.0, sugar: 1.5, fat: 15.0, fiber: 2.0, sodium: 380, source: 'Default' },
-      { id: 'dhokla', name: 'Dhokla', category: 'Snacks & Packaged', servingLabel: '2 pieces (80g)', servingGrams: 80, unitCount: 2, calories: 160, protein: 6.0, carbs: 28.0, sugar: 4.0, fat: 2.5, fiber: 2.0, sodium: 310, source: 'Default' }
+      { id: 'chicken_breast', name: 'Chicken Breast (Cooked, Skinless)', category: 'Eggs, Meat & Fish', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 165, protein: 31.0, carbs: 0.0, sugar: 0.0, fat: 3.6, fiber: 0.0, sodium: 74, source: 'USDA' },
+      { id: 'whole_egg', name: 'Whole Egg (Hard-Boiled)', category: 'Eggs, Meat & Fish', servingLabel: '1 egg (60g)', servingGrams: 60, unitCount: 1, defaultLogMode: 'mult', calories: 93, protein: 7.6, carbs: 0.7, sugar: 0.7, fat: 6.4, fiber: 0.0, sodium: 74, source: 'USDA' },
+      { id: 'egg_white', name: 'Egg White (Boiled)', category: 'Eggs, Meat & Fish', servingLabel: '1 large (33g)', servingGrams: 33, unitCount: 1, defaultLogMode: 'mult', calories: 17, protein: 3.6, carbs: 0.2, sugar: 0.2, fat: 0.0, fiber: 0.0, sodium: 55, source: 'USDA' },
+      { id: 'white_rice', name: 'White Rice (Cooked)', category: 'Grains & Breads', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 130, protein: 2.7, carbs: 28.2, sugar: 0.1, fat: 0.3, fiber: 0.4, sodium: 1, source: 'USDA' },
+      { id: 'brown_rice', name: 'Brown Rice (Cooked)', category: 'Grains & Breads', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 112, protein: 2.6, carbs: 23.5, sugar: 0.2, fat: 0.9, fiber: 1.8, sodium: 5, source: 'USDA' },
+      { id: 'roti', name: 'Roti / Chapati (Whole Wheat)', category: 'Grains & Breads', servingLabel: '1 medium (40g)', servingGrams: 40, unitCount: 1, defaultLogMode: 'mult', calories: 95, protein: 3.2, carbs: 15.0, sugar: 0.4, fat: 2.0, fiber: 2.0, sodium: 110, source: 'Default' },
+      { id: 'idli', name: 'Idli (Plain Steamed)', category: 'Grains & Breads', servingLabel: '1 medium (40g)', servingGrams: 40, unitCount: 1, defaultLogMode: 'mult', calories: 50, protein: 2.0, carbs: 9.0, sugar: 0.2, fat: 0.4, fiber: 0.8, sodium: 85, source: 'Default' },
+      { id: 'dosa', name: 'Plain Dosa', category: 'Grains & Breads', servingLabel: '1 medium (70g)', servingGrams: 70, unitCount: 1, defaultLogMode: 'mult', calories: 120, protein: 3.0, carbs: 18.0, sugar: 0.5, fat: 3.5, fiber: 1.0, sodium: 180, source: 'Default' },
+      { id: 'oats', name: 'Oats (Dry, Rolled)', category: 'Grains & Breads', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 375, protein: 13.8, carbs: 67.5, sugar: 1.0, fat: 6.3, fiber: 10.0, sodium: 5, source: 'USDA' },
+      { id: 'toor_dal', name: 'Toor Dal (Cooked)', category: 'Dals & Legumes', servingLabel: '1 katori (150g)', servingGrams: 150, unitCount: 1, defaultLogMode: 'grams', calories: 150, protein: 9.0, carbs: 22.0, sugar: 1.5, fat: 2.5, fiber: 4.0, sodium: 210, source: 'Default' },
+      { id: 'rajma', name: 'Rajma Curry (Cooked)', category: 'Dals & Legumes', servingLabel: '1 cup (150g)', servingGrams: 150, unitCount: 1, defaultLogMode: 'grams', calories: 225, protein: 14.0, carbs: 35.0, sugar: 2.0, fat: 2.5, fiber: 7.0, sodium: 240, source: 'Default' },
+      { id: 'soya_chunks', name: 'Soya Chunks (Cooked)', category: 'Dals & Legumes', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 110, protein: 15.0, carbs: 8.0, sugar: 1.0, fat: 0.5, fiber: 4.0, sodium: 10, source: 'Default' },
+      { id: 'paneer', name: 'Paneer (Full-Fat)', category: 'Dairy', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 265, protein: 18.0, carbs: 3.0, sugar: 2.0, fat: 20.0, fiber: 0.0, sodium: 22, source: 'Default' },
+      { id: 'greek_yogurt', name: 'Greek Yogurt / Hung Curd (Nonfat)', category: 'Dairy', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 61, protein: 10.3, carbs: 3.6, sugar: 3.6, fat: 0.4, fiber: 0.0, sodium: 36, source: 'USDA' },
+      { id: 'curd', name: 'Curd / Dahi (Regular)', category: 'Dairy', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 60, protein: 3.5, carbs: 5.0, sugar: 4.7, fat: 3.0, fiber: 0.0, sodium: 45, source: 'Default' },
+      { id: 'toned_milk', name: 'Toned Milk', category: 'Dairy', servingLabel: '1 glass (250ml)', servingGrams: 250, unitCount: 1, defaultLogMode: 'grams', calories: 120, protein: 8.0, carbs: 12.0, sugar: 12.0, fat: 4.5, fiber: 0.0, sodium: 105, source: 'Default' },
+      { id: 'whey_protein', name: 'Whey Protein (1 Scoop)', category: 'Dairy', servingLabel: '1 scoop (30g)', servingGrams: 30, unitCount: 1, defaultLogMode: 'mult', calories: 120, protein: 24.0, carbs: 3.0, sugar: 1.5, fat: 1.5, fiber: 0.0, sodium: 130, source: 'Default' },
+      { id: 'banana', name: 'Banana (Raw)', category: 'Fruits & Nuts', servingLabel: '1 medium (118g)', servingGrams: 118, unitCount: 1, defaultLogMode: 'mult', calories: 105, protein: 1.3, carbs: 27.0, sugar: 14.4, fat: 0.4, fiber: 3.1, sodium: 1, source: 'USDA' },
+      { id: 'peanuts', name: 'Peanuts (Roasted)', category: 'Fruits & Nuts', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 567, protein: 25.8, carbs: 16.1, sugar: 4.2, fat: 49.2, fiber: 8.5, sodium: 18, source: 'USDA' },
+      { id: 'almonds', name: 'Almonds', category: 'Fruits & Nuts', servingLabel: '100 g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams', calories: 579, protein: 21.2, carbs: 21.6, sugar: 4.4, fat: 49.9, fiber: 12.5, sodium: 1, source: 'USDA' },
+      { id: 'potato_chips', name: 'Potato Chips (Plain Salted)', category: 'Snacks & Packaged', servingLabel: '1 small pack (30g)', servingGrams: 30, unitCount: 1, defaultLogMode: 'grams', calories: 160, protein: 1.9, carbs: 16.1, sugar: 0.2, fat: 10.2, fiber: 1.4, sodium: 165, source: 'USDA' },
+      { id: 'marie_biscuit', name: 'Marie Biscuit', category: 'Snacks & Packaged', servingLabel: '5 biscuits (30g)', servingGrams: 30, unitCount: 5, defaultLogMode: 'mult', calories: 122, protein: 2.1, carbs: 21.3, sugar: 6.3, fat: 3.3, fiber: 1.2, sodium: 111, source: 'Pack' },
+      { id: 'good_day_butter', name: 'Britannia Good Day Butter Biscuit', category: 'Snacks & Packaged', servingLabel: '4 biscuits (34g)', servingGrams: 34, unitCount: 4, defaultLogMode: 'mult', calories: 170, protein: 2.3, carbs: 23.5, sugar: 6.9, fat: 7.4, fiber: 0.5, sodium: 76, source: 'Pack' },
+      { id: 'parle_g', name: 'Parle-G Glucose Biscuit', category: 'Snacks & Packaged', servingLabel: '5 biscuits (25g)', servingGrams: 25, unitCount: 5, defaultLogMode: 'mult', calories: 116, protein: 1.7, carbs: 19.0, sugar: 6.9, fat: 3.6, fiber: 0.4, sodium: 70, source: 'Pack' },
+      { id: 'oreo_biscuit', name: 'Oreo Sandwich Biscuit', category: 'Snacks & Packaged', servingLabel: '2 biscuits (22g)', servingGrams: 22, unitCount: 2, defaultLogMode: 'mult', calories: 105, protein: 1.1, carbs: 15.6, sugar: 8.2, fat: 4.4, fiber: 0.6, sodium: 90, source: 'Pack' },
+      { id: 'samosa', name: 'Samosa (Medium)', category: 'Snacks & Packaged', servingLabel: '1 piece (90g)', servingGrams: 90, unitCount: 1, defaultLogMode: 'mult', calories: 260, protein: 5.0, carbs: 25.0, sugar: 1.5, fat: 15.0, fiber: 2.0, sodium: 380, source: 'Default' },
+      { id: 'dhokla', name: 'Dhokla', category: 'Snacks & Packaged', servingLabel: '2 pieces (80g)', servingGrams: 80, unitCount: 2, defaultLogMode: 'mult', calories: 160, protein: 6.0, carbs: 28.0, sugar: 4.0, fat: 2.5, fiber: 2.0, sodium: 310, source: 'Default' }
     ];
 
-    const CATEGORIES = ['All', 'Snacks & Packaged', 'Eggs, Meat & Fish', 'Grains & Breads', 'Dals & Legumes', 'Dairy', 'Fruits & Nuts'];
+    const CATEGORIES = ['All', 'Dairy', 'Grains & Breads', 'Eggs, Meat & Fish', 'Dals & Legumes', 'Fruits & Nuts', 'Snacks & Packaged', 'Beverages', 'Others'];
     const MEAL_TYPES = [
       { id: 'Breakfast', icon: 'sunrise', label: 'Breakfast' },
       { id: 'Lunch', icon: 'sun', label: 'Lunch' },
@@ -1259,6 +1358,7 @@
       calSelectedDate: todayInitial,
       monthlyChartMetric: 'protein', // 'protein' | 'calories' | 'sugar'
       selectedCategory: 'All',
+      selectedSavedCategory: 'All',
       mealFilter: 'All',
       activeTab: 'ai', // 'ai' | 'label' | 'search' | 'saved'
       authMode: 'login',
@@ -1315,19 +1415,23 @@
       const lightBtn = document.getElementById('themeLightBtn');
       const darkBtn = document.getElementById('themeDarkBtn');
       const headerIcon = document.getElementById('headerThemeIcon');
+      const themeMeta = document.getElementById('themeColorMeta');
       if (uiState.theme === 'dark') {
         darkBtn.className = 'p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold text-xs flex flex-col items-center gap-1.5 transition';
         lightBtn.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs flex flex-col items-center gap-1.5 transition';
         if (headerIcon) headerIcon.setAttribute('data-lucide', 'sun');
+        if (themeMeta) themeMeta.setAttribute('content', '#0f172a');
       } else {
         lightBtn.className = 'p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold text-xs flex flex-col items-center gap-1.5 transition';
         darkBtn.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs flex flex-col items-center gap-1.5 transition';
         if (headerIcon) headerIcon.setAttribute('data-lucide', 'moon');
+        if (themeMeta) themeMeta.setAttribute('content', '#ffffff');
       }
       lucide.createIcons();
     }
 
     function round1(v) { return Math.round((Number(v) || 0) * 10) / 10; }
+    function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
     function uid() { return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
     function escapeHtml(str) {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1452,51 +1556,145 @@
     // =========================================================================
     // 6. NUTRITION LABEL OCR SCANNER (Tesseract.js + Smart Regex Parser)
     // =========================================================================
-    function parseNutritionText(rawText) {
-      const text = (rawText || '').replace(/,/g, '.').replace(/\r/g, '\n');
-      const found = {};
+    function preprocessImageForOcr(imageDataUrl, highContrast = true) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxW = 1600;
+            const scale = img.width > maxW ? (maxW / img.width) : (img.width < 900 ? Math.min(2, 1200 / img.width) : 1);
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
 
-      const extractNum = (patterns) => {
-        for (const rx of patterns) {
-          const m = text.match(rx);
-          if (m && m[1]) {
-            const v = parseFloat(m[1]);
-            if (!isNaN(v)) return v;
+            if (highContrast) {
+              const imgData = ctx.getImageData(0, 0, w, h);
+              const d = imgData.data;
+              let minL = 255, maxL = 0;
+              const lum = new Uint8Array(w * h);
+              for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+                const l = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+                lum[j] = l;
+                if (l < minL) minL = l;
+                if (l > maxL) maxL = l;
+              }
+              const range = Math.max(20, maxL - minL);
+              for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+                let norm = ((lum[j] - minL) / range) * 255;
+                norm = Math.max(0, Math.min(255, (norm - 128) * 1.65 + 128));
+                d[i] = d[i + 1] = d[i + 2] = norm;
+              }
+              ctx.putImageData(imgData, 0, 0);
+            }
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(imageDataUrl);
+          }
+        };
+        img.onerror = () => resolve(imageDataUrl);
+        img.src = imageDataUrl;
+      });
+    }
+
+    function normalizeOcrLine(line) {
+      return (line || '')
+        .replace(/,/g, '.')
+        .replace(/(\d)[oO](?=\d|\s|g|m|k|$)/g, '$10')
+        .replace(/(?<=\s|^)[oO](\.\d)/g, '0$1')
+        .replace(/(\d)[lI|](?=\d|\.|g|m|k)/g, '$11')
+        .replace(/\b(\d+(?:\.\d+)?)\s*%/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function parseNutritionText(rawText) {
+      const lines = (rawText || '').replace(/\r/g, '\n').split('\n').map(normalizeOcrLine).filter(Boolean);
+      const joined = lines.join('\n');
+      const found = {
+        calories: null, protein: null, carbs: null, sugar: null, fat: null, fiber: null, sodium: null,
+        servingGrams: null, isPer100g: /per\s*100\s*(?:g|gm|ml)/i.test(joined), warnings: []
+      };
+
+      const findLineVal = (labelRegex, minVal, maxVal, excludeRegex = null) => {
+        for (const line of lines) {
+          if (excludeRegex && excludeRegex.test(line)) continue;
+          const m = line.match(labelRegex);
+          if (m) {
+            const after = line.slice(m.index + m[0].length);
+            const nums = [...after.matchAll(/(\d{1,4}(?:\.\d{1,2})?)\s*(kcal|kj|mg|g|gm)?/gi)];
+            for (const nm of nums) {
+              const val = parseFloat(nm[1]);
+              const unit = (nm[2] || '').toLowerCase();
+              if (isNaN(val) || unit === 'kj') continue;
+              if (val >= minVal && val <= maxVal) return { val, unit, line };
+            }
           }
         }
         return null;
       };
 
-      found.calories = extractNum([
-        /(?:energy|calories?)\s*[:\-]?\s*(\d{1,4}(?:\.\d+)?)\s*(?:kcal|cal)/i,
-        /(?:energy|calories?)\s*[:\-]?\s*(\d{2,4})/i,
-        /(\d{2,4})\s*kcal/i
-      ]);
-      found.protein = extractNum([
-        /proteins?\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i
-      ]);
-      found.carbs = extractNum([
-        /(?:total\s+)?carbohydrates?\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i,
-        /carbs?\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i
-      ]);
-      found.sugar = extractNum([
-        /(?:total\s+)?sugars?\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i,
-        /added\s+sugars?\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i
-      ]);
-      found.fat = extractNum([
-        /(?:total\s+)?fat\s*[:\-]?\s*(\d{1,3}(?:\.\d+)?)\s*g?/i
-      ]);
-      found.fiber = extractNum([
-        /(?:dietary\s+)?fib(?:er|re)\s*[:\-]?\s*(\d{1,2}(?:\.\d+)?)\s*g?/i
-      ]);
-      found.sodium = extractNum([
-        /sodium\s*[:\-]?\s*(\d{1,4}(?:\.\d+)?)\s*m?g?/i
-      ]);
-      found.servingGrams = extractNum([
-        /serving\s+size[^\d]{0,15}(\d{1,3}(?:\.\d+)?)\s*(?:g|ml)/i,
-        /per\s+(\d{2,3})\s*(?:g|ml)/i
-      ]);
-      found.isPer100g = /per\s*100\s*(?:g|ml)/i.test(text);
+      for (const line of lines) {
+        if (/(?:energy|calories?)/i.test(line)) {
+          const kcalMatch = line.match(/(\d{1,4}(?:\.\d{1,2})?)\s*k?cal\b/i);
+          if (kcalMatch) {
+            const v = parseFloat(kcalMatch[1]);
+            if (v >= 1 && v <= 1200) { found.calories = v; break; }
+          }
+          const kjMatch = line.match(/(\d{2,5}(?:\.\d+)?)\s*kj\b/i);
+          if (kjMatch && found.calories === null) {
+            const v = parseFloat(kjMatch[1]) / 4.184;
+            if (v >= 1 && v <= 1200) found.calories = Math.round(v);
+          }
+          if (found.calories === null) {
+            const plain = line.match(/(?:energy|calories?)\D{0,12}(\d{2,4}(?:\.\d+)?)/i);
+            if (plain) {
+              const v = parseFloat(plain[1]);
+              if (v >= 5 && v <= 950) found.calories = v;
+            }
+          }
+        }
+      }
+
+      const pro = findLineVal(/\bproteins?\b/i, 0, 100);
+      if (pro) found.protein = pro.val;
+
+      const carb = findLineVal(/\b(?:total\s+)?carbohydrates?\b|\bcarbs?\b/i, 0, 100);
+      if (carb) found.carbs = carb.val;
+
+      const sug = findLineVal(/\b(?:total\s+)?sugars?\b/i, 0, 100, /\badded\s+sugars?\b/i)
+               || findLineVal(/\badded\s+sugars?\b/i, 0, 100);
+      if (sug) found.sugar = sug.val;
+
+      const fat = findLineVal(/\b(?:total\s+)?fat\b/i, 0, 100, /\b(?:saturated|trans|mono|poly|unsaturated)\b/i);
+      if (fat) found.fat = fat.val;
+
+      const fib = findLineVal(/\b(?:dietary\s+)?fib(?:er|re)\b/i, 0, 80);
+      if (fib) found.fiber = fib.val;
+
+      const sod = findLineVal(/\bsodium\b/i, 0, 5000);
+      if (sod) {
+        found.sodium = sod.unit === 'g' && sod.val < 15 ? Math.round(sod.val * 1000) : Math.round(sod.val);
+      }
+
+      const srvMatch = joined.match(/serving\s+size[^\d]{0,18}(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|ml)/i)
+                    || joined.match(/per\s+serve[^\d]{0,12}(\d{1,3}(?:\.\d+)?)\s*(?:g|gm|ml)/i);
+      if (srvMatch) {
+        const sg = parseFloat(srvMatch[1]);
+        if (sg >= 1 && sg <= 500) found.servingGrams = sg;
+      }
+
+      if (found.calories !== null && (found.protein !== null || found.carbs !== null || found.fat !== null)) {
+        const est = (found.protein || 0) * 4 + (found.carbs || 0) * 4 + (found.fat || 0) * 9;
+        if (est > 20 && Math.abs(found.calories - est) / Math.max(found.calories, est) > 0.35) {
+          found.warnings.push(`Calories (${Math.round(found.calories)}) differ from 4P+4C+9F (~${Math.round(est)} kcal) — double-check the column.`);
+        }
+      }
       return found;
     }
 
@@ -1508,6 +1706,7 @@
       const bar = document.getElementById('ocrProgressBar');
       const rawDetails = document.getElementById('ocrRawDetails');
       const rawPre = document.getElementById('ocrRawText');
+      const qualityBanner = document.getElementById('ocrQualityBanner');
 
       if (typeof Tesseract === 'undefined') {
         showToast('Label photo loaded — enter values manually below.');
@@ -1515,15 +1714,20 @@
       }
 
       statusBox.classList.remove('hidden');
-      statusText.textContent = 'Scanning nutrition label...';
-      pctText.textContent = '5%';
-      bar.style.width = '5%';
+      qualityBanner.classList.add('hidden');
+      statusText.textContent = 'Enhancing label contrast...';
+      pctText.textContent = '10%';
+      bar.style.width = '10%';
 
       try {
-        const result = await Tesseract.recognize(imageDataUrl, 'eng', {
+        const useHighContrast = document.getElementById('ocrHighContrastToggle')?.checked !== false;
+        const processedImg = await preprocessImageForOcr(imageDataUrl, useHighContrast);
+
+        statusText.textContent = 'Reading nutrition table...';
+        const result = await Tesseract.recognize(processedImg, 'eng', {
           logger: (m) => {
             if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              const p = Math.max(10, Math.round(m.progress * 100));
+              const p = Math.max(15, Math.round(m.progress * 100));
               pctText.textContent = `${p}%`;
               bar.style.width = `${p}%`;
             }
@@ -1535,31 +1739,47 @@
         rawDetails.classList.remove('hidden');
 
         const parsed = parseNutritionText(text);
-        let filledCount = 0;
+        const foundNames = [];
+        const missingNames = [];
 
         if (parsed.isPer100g) {
           document.getElementById('lblBasis').value = '100g';
-        }
-        if (parsed.servingGrams) {
+          document.getElementById('lblServingGrams').value = parsed.servingGrams ? Math.round(parsed.servingGrams) : 100;
+        } else if (parsed.servingGrams) {
+          document.getElementById('lblBasis').value = 'serving';
           document.getElementById('lblServingGrams').value = Math.round(parsed.servingGrams);
         }
-        if (parsed.calories !== null) { document.getElementById('lblCal').value = Math.round(parsed.calories); filledCount++; }
-        if (parsed.protein !== null)  { document.getElementById('lblPro').value = round1(parsed.protein); filledCount++; }
-        if (parsed.carbs !== null)    { document.getElementById('lblCarb').value = round1(parsed.carbs); filledCount++; }
-        if (parsed.sugar !== null)    { document.getElementById('lblSugar').value = round1(parsed.sugar); filledCount++; }
-        if (parsed.fat !== null)      { document.getElementById('lblFat').value = round1(parsed.fat); filledCount++; }
-        if (parsed.fiber !== null)    { document.getElementById('lblFiber').value = round1(parsed.fiber); filledCount++; }
-        if (parsed.sodium !== null)   { document.getElementById('lblSodium').value = Math.round(parsed.sodium); filledCount++; }
+
+        const setField = (id, val, label, roundFn) => {
+          if (val !== null) { document.getElementById(id).value = roundFn(val); foundNames.push(label); }
+          else missingNames.push(label);
+        };
+        setField('lblCal', parsed.calories, 'Calories', Math.round);
+        setField('lblPro', parsed.protein, 'Protein', round1);
+        setField('lblCarb', parsed.carbs, 'Carbs', round1);
+        setField('lblSugar', parsed.sugar, 'Sugar', round1);
+        setField('lblFat', parsed.fat, 'Fat', round1);
+        if (parsed.fiber !== null) { document.getElementById('lblFiber').value = round1(parsed.fiber); foundNames.push('Fiber'); }
+        if (parsed.sodium !== null) { document.getElementById('lblSodium').value = Math.round(parsed.sodium); foundNames.push('Sodium'); }
 
         document.getElementById('nlSourceTag').textContent = 'Scanned';
         updateLabelPreview();
 
-        statusText.textContent = filledCount > 0
-          ? `Scanned ${filledCount} nutrient value(s) — verify & tap Add!`
-          : 'Could not auto-read numbers — read from photo & type below.';
+        statusText.textContent = foundNames.length > 0
+          ? `Read ${foundNames.length} field(s) (${parsed.isPer100g ? 'Per 100g' : 'Per Serving'}) — verify below.`
+          : 'Could not read numbers clearly — try toggling High-Contrast or snapping closer.';
         pctText.textContent = '100%';
         bar.style.width = '100%';
-        showToast(filledCount > 0 ? `Auto-filled ${filledCount} values from label!` : 'Photo ready — type values from the label.');
+
+        if (missingNames.length || parsed.warnings.length) {
+          const parts = [];
+          if (foundNames.length) parts.push(`<strong>Read:</strong> ${foundNames.join(', ')}`);
+          if (missingNames.length) parts.push(`<strong>Check/Enter:</strong> ${missingNames.join(', ')}`);
+          if (parsed.warnings.length) parts.push(parsed.warnings.join(' '));
+          qualityBanner.innerHTML = parts.join(' · ');
+          qualityBanner.classList.remove('hidden');
+        }
+        showToast(foundNames.length > 0 ? `Auto-filled ${foundNames.length} values — quick-check before saving.` : 'Photo ready — type values from the label.');
       } catch (err) {
         statusText.textContent = 'OCR unavailable offline — read from photo & enter below.';
         pctText.textContent = '—';
@@ -1568,18 +1788,17 @@
     }
 
     // =========================================================================
-    // 7. AI SMART QUANTITY + PRODUCT LOOKUP
+    // 7. AI SMART QUANTITY + VALIDATED PRODUCT LOOKUP
     // =========================================================================
     function parseNaturalQuantity(input) {
       const text = (input || '').trim();
-      const rx = /^(\d+(?:\.\d+)?)\s*(g|gm|gms|gram|grams|ml|kg|oz|cup|cups|scoop|scoops|pack|packs|packet|packets|piece|pieces|pcs|biscuit|biscuits|slice|slices|egg|eggs|katori|glass|glasses)?\b\s*(?:of\s+)?(.+)$/i;
+      const rx = /^(\d+(?:\.\d+)?)\s*(g|gm|gms|gram|grams|ml|kg|oz|cup|cups|scoop|scoops|pack|packs|packet|packets|piece|pieces|pcs|biscuit|biscuits|cookie|cookies|slice|slices|egg|eggs|katori|glass|glasses)?\b\s*(?:of\s+)?(.+)$/i;
       const m = text.match(rx);
-      if (!m) return { amount: 1, unit: 'serving', product: text };
+      if (!m) return { amount: 1, unit: 'count', product: text };
       const amount = parseFloat(m[1]) || 1;
       const rawUnit = (m[2] || '').toLowerCase();
       let product = (m[3] || '').trim();
-      // If unit was actually part of the food name (e.g. "2 eggs" or "4 biscuits")
-      if (['egg', 'eggs', 'biscuit', 'biscuits'].includes(rawUnit) && !product.toLowerCase().includes(rawUnit.replace(/s$/, ''))) {
+      if (['egg', 'eggs', 'biscuit', 'biscuits', 'cookie', 'cookies'].includes(rawUnit) && !product.toLowerCase().includes(rawUnit.replace(/s$/, ''))) {
         product = `${product} ${rawUnit}`.trim();
       }
       let unit = 'count';
@@ -1590,143 +1809,122 @@
       return { amount, unit, product: product || text };
     }
 
+    function isValidOnlineProduct(p) {
+      if (!p || !p.product_name || !p.nutriments) return false;
+      const n = p.nutriments;
+      const kcal = Number(n['energy-kcal_100g'] ?? n['energy-kcal'] ?? 0);
+      const pro = Number(n.proteins_100g ?? -1);
+      const carb = Number(n.carbohydrates_100g ?? -1);
+      const fat = Number(n.fat_100g ?? -1);
+      if (isNaN(kcal) || kcal <= 0 || kcal > 950) return false;
+      if (pro > 100 || carb > 100 || fat > 100) return false;
+      if (pro >= 0 && carb >= 0 && fat >= 0) {
+        const calc = pro * 4 + carb * 4 + fat * 9;
+        if (calc > 25 && Math.abs(kcal - calc) / Math.max(kcal, calc) > 0.45) return false;
+      }
+      return true;
+    }
+
+    function normalizeItemToPer100g(item) {
+      const g = Math.max(1, Number(item.servingGrams) || 100);
+      const factor = 100 / g;
+      return {
+        ...item,
+        servingGrams: 100,
+        servingLabel: '100g',
+        unitCount: 1,
+        calories: Math.round((Number(item.calories) || 0) * factor),
+        protein: item.protein !== null && item.protein !== undefined ? round1(Number(item.protein) * factor) : null,
+        carbs: round1((Number(item.carbs) || 0) * factor),
+        sugar: round1((Number(item.sugar) || 0) * factor),
+        fat: round1((Number(item.fat) || 0) * factor),
+        fiber: round1((Number(item.fiber) || 0) * factor),
+        sodium: Math.round((Number(item.sodium) || 0) * factor)
+      };
+    }
+
+    let aiCandidates = [];
+    let selectedAiIdx = 0;
     let lastAiResult = null;
+    let lastAiParsed = { amount: 1, unit: 'count', product: '' };
 
-    async function runAiSmartLookup(rawInput) {
-      const query = (rawInput || '').trim();
-      if (!query) {
-        showToast('Type a quantity and product name first.');
-        return;
-      }
-      const container = document.getElementById('aiResultContainer');
-      const parsed = parseNaturalQuantity(query);
+    function computeAiScaledResult(candidate, parsed, overrideGrams = null) {
+      let scale = 1;
+      let gramsTotal = candidate.servingGrams * parsed.amount;
+      let servingDesc = `${parsed.amount}x`;
 
-      container.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-indigo-700 font-semibold">Analyzing "${escapeHtml(query)}" (Qty: ${parsed.amount} ${parsed.unit}, Product: ${escapeHtml(parsed.product)})...</div>`;
-
-      // 1. Check Saved Products + Built-in DB
-      const pool = [...getCurrentData().customProducts, ...FOOD_DB];
-      const qLower = parsed.product.toLowerCase();
-      const tokens = qLower.split(/\s+/).filter(t => t.length >= 2);
-      let localBest = null, localScore = 0;
-      pool.forEach(item => {
-        const n = item.name.toLowerCase();
-        let sc = 0;
-        if (n.includes(qLower)) sc += 12;
-        tokens.forEach(t => { if (n.includes(t)) sc += 4; });
-        if (sc > localScore && sc >= 4) { localScore = sc; localBest = item; }
-      });
-
-      // 2. If no strong local match (or packaged brand like Good Day / Parle / Lay's), query Open Food Facts live
-      let onlineBest = null;
-      if (localScore < 10) {
-        try {
-          const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(parsed.product)}&search_simple=1&action=process&json=1&page_size=5`;
-          const resp = await fetch(url);
-          if (resp.ok) {
-            const data = await resp.json();
-            const prods = (data.products || []).filter(p => p.product_name && p.nutriments && (p.nutriments['energy-kcal_100g'] || p.nutriments['energy-kcal']));
-            if (prods.length > 0) {
-              const p = prods[0];
-              const n = p.nutriments;
-              onlineBest = {
-                name: (p.brands ? `${p.brands} — ` : '') + p.product_name,
-                category: 'Snacks & Packaged',
-                servingGrams: 100,
-                unitCount: 1,
-                calories: Math.round(Number(n['energy-kcal_100g'] || n['energy-kcal'] || 0)),
-                protein: n.proteins_100g !== undefined && n.proteins_100g !== '' ? round1(n.proteins_100g) : null,
-                carbs: round1(n.carbohydrates_100g || 0),
-                sugar: round1(n.sugars_100g || 0),
-                fat: round1(n.fat_100g || 0),
-                fiber: round1(n.fiber_100g || 0),
-                sodium: Math.round((Number(n.sodium_100g || 0)) * 1000),
-                source: 'Online (Open Food Facts)'
-              };
-            }
-          }
-        } catch (e) {}
-      }
-
-      const chosen = onlineBest || localBest;
-      let resultObj;
-
-      if (chosen) {
-        let scale = 1;
-        let servingDesc = `${parsed.amount}x ${chosen.servingLabel || (chosen.servingGrams + 'g')}`;
-        let gramsTotal = chosen.servingGrams * parsed.amount;
-
-        if (parsed.unit === 'g' || parsed.unit === 'ml') {
-          scale = parsed.amount / (chosen.servingGrams || 100);
-          gramsTotal = parsed.amount;
-          servingDesc = `${parsed.amount}${parsed.unit}`;
-        } else if (parsed.unit === 'kg') {
-          scale = (parsed.amount * 1000) / (chosen.servingGrams || 100);
-          gramsTotal = parsed.amount * 1000;
-          servingDesc = `${parsed.amount}kg`;
-        } else if (parsed.unit === 'oz') {
-          scale = (parsed.amount * 28.35) / (chosen.servingGrams || 100);
-          gramsTotal = Math.round(parsed.amount * 28.35);
-          servingDesc = `${parsed.amount}oz`;
-        } else {
-          // Count-based scaling (e.g. "4 Marie biscuits" when serving is 5 biscuits)
-          const baseUnits = chosen.unitCount || 1;
-          scale = parsed.amount / baseUnits;
-          gramsTotal = Math.round((chosen.servingGrams || 30) * scale);
-          servingDesc = `${parsed.amount} × (${gramsTotal}g)`;
-        }
-
-        let proteinEstimated = false;
-        let basePro = chosen.protein;
-        if (basePro === null || basePro === undefined) {
-          const avg = getClosestAveragePer100g(chosen.name, chosen.category || 'Snacks & Packaged');
-          basePro = round1(avg.protein * ((chosen.servingGrams || 100) / 100));
-          proteinEstimated = true;
-        }
-
-        resultObj = {
-          name: chosen.name,
-          category: chosen.category || 'Snacks & Packaged',
-          servingLabel: servingDesc,
-          servingGrams: Math.max(1, Math.round(gramsTotal)),
-          quantity: 1,
-          calories: Math.round((chosen.calories || 0) * scale),
-          protein: round1(basePro * scale),
-          carbs: round1((chosen.carbs || 0) * scale),
-          sugar: round1((chosen.sugar || 0) * scale),
-          fat: round1((chosen.fat || 0) * scale),
-          fiber: round1((chosen.fiber || 0) * scale),
-          sodium: Math.round((chosen.sodium || 0) * scale),
-          source: chosen.source || 'AI Lookup',
-          proteinEstimated
-        };
+      if (overrideGrams !== null && overrideGrams > 0) {
+        scale = overrideGrams / (candidate.servingGrams || 100);
+        gramsTotal = overrideGrams;
+        servingDesc = `${round1(overrideGrams)}g`;
+      } else if (parsed.unit === 'g' || parsed.unit === 'ml') {
+        scale = parsed.amount / (candidate.servingGrams || 100);
+        gramsTotal = parsed.amount;
+        servingDesc = `${parsed.amount}${parsed.unit}`;
+      } else if (parsed.unit === 'kg') {
+        scale = (parsed.amount * 1000) / (candidate.servingGrams || 100);
+        gramsTotal = parsed.amount * 1000;
+        servingDesc = `${parsed.amount}kg (${gramsTotal}g)`;
+      } else if (parsed.unit === 'oz') {
+        scale = (parsed.amount * 28.35) / (candidate.servingGrams || 100);
+        gramsTotal = Math.round(parsed.amount * 28.35);
+        servingDesc = `${parsed.amount}oz (${gramsTotal}g)`;
       } else {
-        // Fallback to Closest Average Engine
-        const avg100 = getClosestAveragePer100g(parsed.product, 'Snacks & Packaged');
-        const grams = (parsed.unit === 'g' || parsed.unit === 'ml') ? parsed.amount : (parsed.amount * 30);
-        const mult = grams / 100;
-        resultObj = {
-          name: parsed.product,
-          category: 'Snacks & Packaged',
-          servingLabel: `${Math.round(grams)}g (est.)`,
-          servingGrams: Math.round(grams),
-          quantity: 1,
-          calories: Math.round(avg100.calories * mult),
-          protein: round1(avg100.protein * mult),
-          carbs: round1(avg100.carbs * mult),
-          sugar: round1(avg100.sugar * mult),
-          fat: round1(avg100.fat * mult),
-          fiber: round1(avg100.fiber * mult),
-          sodium: 0,
-          source: `AI Est. (${avg100.reason})`,
-          proteinEstimated: true
-        };
+        const baseUnits = candidate.unitCount || 1;
+        scale = parsed.amount / baseUnits;
+        gramsTotal = Math.round((candidate.servingGrams || 100) * scale);
+        servingDesc = `${parsed.amount} × (${gramsTotal}g)`;
       }
 
+      let proteinEstimated = false;
+      let basePro = candidate.protein;
+      if (basePro === null || basePro === undefined) {
+        const avg = getClosestAveragePer100g(candidate.name, candidate.category || 'Snacks & Packaged');
+        basePro = round1(avg.protein * ((candidate.servingGrams || 100) / 100));
+        proteinEstimated = true;
+      }
+
+      return {
+        name: candidate.name,
+        category: candidate.category || 'Snacks & Packaged',
+        servingLabel: servingDesc,
+        servingGrams: Math.max(1, Math.round(gramsTotal)),
+        quantity: 1,
+        calories: Math.round((candidate.calories || 0) * scale),
+        protein: round1(basePro * scale),
+        carbs: round1((candidate.carbs || 0) * scale),
+        sugar: round1((candidate.sugar || 0) * scale),
+        fat: round1((candidate.fat || 0) * scale),
+        fiber: round1((candidate.fiber || 0) * scale),
+        sodium: Math.round((candidate.sodium || 0) * scale),
+        source: candidate.source || 'Verified',
+        proteinEstimated,
+        baseCandidate: candidate
+      };
+    }
+
+    function renderAiResultCard(query, overrideGrams = null) {
+      const container = document.getElementById('aiResultContainer');
+      const cand = aiCandidates[selectedAiIdx];
+      if (!cand) return;
+      const resultObj = computeAiScaledResult(cand, lastAiParsed, overrideGrams);
       lastAiResult = resultObj;
-      const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' nutrition facts calories protein sugar')}`;
+      const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' nutrition facts per 100g calories protein sugar')}`;
+
+      const chipsHtml = aiCandidates.length > 1 ? `
+        <div class="space-y-1">
+          <div class="text-[11px] font-semibold text-slate-500">Select best match (${aiCandidates.length} verified):</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${aiCandidates.map((c, idx) => `
+              <button type="button" data-ai-pick="${idx}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${idx === selectedAiIdx ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+                ${escapeHtml(c.name.slice(0, 28))}${c.name.length > 28 ? '…' : ''} · ${escapeHtml(c.source)}
+              </button>`).join('')}
+          </div>
+        </div>` : '';
 
       container.innerHTML = `
         <div class="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm space-y-3">
+          ${chipsHtml}
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -1738,6 +1936,11 @@
             <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-indigo-600 hover:underline shrink-0">Verify on Google ↗</a>
           </div>
 
+          <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
+            <label for="aiAdjustGrams" class="text-xs font-semibold text-slate-700">Adjust Exact Grams (g)</label>
+            <input id="aiAdjustGrams" type="number" min="1" step="1" inputmode="decimal" value="${resultObj.servingGrams}" class="w-24 px-2.5 py-1 text-sm font-bold bg-white border border-indigo-200 rounded-lg text-right" />
+          </div>
+
           <div class="grid grid-cols-5 gap-1.5 text-center">
             <div class="p-2 rounded-xl bg-indigo-50/70"><div class="text-[10px] text-indigo-700 font-semibold">Cal</div><div class="text-xs font-extrabold text-slate-900">${resultObj.calories}</div></div>
             <div class="p-2 rounded-xl bg-emerald-50/70"><div class="text-[10px] text-emerald-700 font-semibold">Protein</div><div class="text-xs font-extrabold text-slate-900">${resultObj.protein}g</div></div>
@@ -1746,11 +1949,119 @@
             <div class="p-2 rounded-xl bg-rose-50/70"><div class="text-[10px] text-rose-700 font-semibold">Fat</div><div class="text-xs font-extrabold text-slate-900">${resultObj.fat}g</div></div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <button id="aiAddDirectBtn" type="button" class="py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">+ Mark for ${escapeHtml(uiState.selectedMeal)}</button>
-            <button id="aiEditLabelBtn" type="button" class="py-2 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Edit in Label</button>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="aiAddDirectBtn" type="button" class="py-2 px-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">+ Mark</button>
+            <button id="aiSave100gBtn" type="button" class="py-2 px-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">Save 100g</button>
+            <button id="aiEditLabelBtn" type="button" class="py-2 px-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Edit Label</button>
           </div>
         </div>`;
+
+      const gramsInput = document.getElementById('aiAdjustGrams');
+      if (gramsInput) {
+        gramsInput.addEventListener('change', () => {
+          const val = parseFloat(gramsInput.value);
+          if (val > 0) renderAiResultCard(query, val);
+        });
+      }
+    }
+
+    async function runAiSmartLookup(rawInput) {
+      const query = (rawInput || '').trim();
+      if (!query) {
+        showToast('Type a quantity and product name first.');
+        return;
+      }
+      const container = document.getElementById('aiResultContainer');
+      const parsed = parseNaturalQuantity(query);
+      lastAiParsed = parsed;
+
+      container.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-indigo-700 font-semibold">Finding verified nutrition for "${escapeHtml(query)}"...</div>`;
+
+      const pool = [
+        ...getCurrentData().customProducts.map(p => ({ ...p, source: 'Saved (100g)' })),
+        ...FOOD_DB.map(f => ({ ...f, source: f.source === 'USDA' ? 'USDA Verified' : 'Verified DB' }))
+      ];
+      const qLower = parsed.product.toLowerCase();
+      const tokens = qLower.split(/\s+/).filter(t => t.length >= 2);
+      const localMatches = [];
+      pool.forEach(item => {
+        const n = item.name.toLowerCase();
+        let sc = 0;
+        if (n === qLower) sc += 25;
+        if (n.includes(qLower)) sc += 14;
+        tokens.forEach(t => { if (n.includes(t)) sc += 5; });
+        if (sc >= 5) localMatches.push({ item, sc });
+      });
+      localMatches.sort((a, b) => b.sc - a.sc);
+
+      const candidates = localMatches.slice(0, 2).map(x => x.item);
+
+      if (candidates.length < 2 || (localMatches[0] && localMatches[0].sc < 14)) {
+        try {
+          const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(parsed.product)}&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,serving_size,serving_quantity,countries_tags`;
+          const resp = await fetch(url);
+          if (resp.ok) {
+            const data = await resp.json();
+            const validProds = (data.products || []).filter(isValidOnlineProduct);
+            validProds.sort((a, b) => {
+              const aIn = (a.countries_tags || []).some(c => c.includes('india')) ? 1 : 0;
+              const bIn = (b.countries_tags || []).some(c => c.includes('india')) ? 1 : 0;
+              return bIn - aIn;
+            });
+            validProds.slice(0, 2).forEach(p => {
+              const n = p.nutriments;
+              candidates.push({
+                name: (p.brands ? `${p.brands.split(',')[0]} — ` : '') + p.product_name,
+                category: guessCategoryFromName(p.product_name),
+                servingGrams: 100,
+                unitCount: 1,
+                calories: Math.round(Number(n['energy-kcal_100g'] ?? n['energy-kcal'] ?? 0)),
+                protein: n.proteins_100g !== undefined && n.proteins_100g !== '' ? round1(n.proteins_100g) : null,
+                carbs: round1(n.carbohydrates_100g || 0),
+                sugar: round1(n.sugars_100g || 0),
+                fat: round1(n.fat_100g || 0),
+                fiber: round1(n.fiber_100g || 0),
+                sodium: Math.round((Number(n.sodium_100g || 0)) * 1000),
+                source: 'Open Food Facts (100g)'
+              });
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (candidates.length === 0) {
+        const cat = guessCategoryFromName(parsed.product);
+        const avg100 = getClosestAveragePer100g(parsed.product, cat);
+        candidates.push({
+          name: parsed.product,
+          category: cat,
+          servingGrams: 100,
+          unitCount: 1,
+          calories: avg100.calories,
+          protein: avg100.protein,
+          carbs: avg100.carbs,
+          sugar: avg100.sugar,
+          fat: avg100.fat,
+          fiber: avg100.fiber,
+          sodium: 0,
+          source: `Est. Avg (${avg100.reason})`
+        });
+      }
+
+      aiCandidates = candidates.slice(0, 4);
+      selectedAiIdx = 0;
+      renderAiResultCard(query);
+    }
+
+    function guessCategoryFromName(name) {
+      const n = (name || '').toLowerCase();
+      if (/milk|paneer|curd|dahi|yogurt|cheese|butter|ghee|whey|lassi/.test(n)) return 'Dairy';
+      if (/rice|oats|roti|chapati|bread|wheat|idli|dosa|poha|upma|pasta|noodle|quinoa|millet/.test(n)) return 'Grains & Breads';
+      if (/egg|chicken|fish|mutton|tuna|salmon|prawn|meat|turkey/.test(n)) return 'Eggs, Meat & Fish';
+      if (/dal|lentil|rajma|chana|soya|tofu|bean|chickpea|moong|urad/.test(n)) return 'Dals & Legumes';
+      if (/banana|apple|mango|orange|berry|almond|peanut|walnut|cashew|nut|fruit|seed/.test(n)) return 'Fruits & Nuts';
+      if (/tea|coffee|juice|cola|soda|drink|shake|smoothie/.test(n)) return 'Beverages';
+      return 'Snacks & Packaged';
     }
 
     // =========================================================================
@@ -2027,8 +2338,8 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-action="load-label" data-id="${item.id}" class="p-1.5 rounded-lg text-slate-500 border border-slate-200"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i></button>
-            <button type="button" data-action="quick-add" data-id="${item.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">+ Add</button>
+            <button type="button" data-action="load-label" data-id="${item.id}" title="Edit in Label" class="p-1.5 rounded-lg text-slate-500 border border-slate-200"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i></button>
+            <button type="button" data-action="pick-amount" data-id="${item.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">+ g / ×</button>
           </div>
         </div>`).join('');
       lucide.createIcons();
@@ -2041,17 +2352,18 @@
       const box = document.getElementById('onlineResultsBox');
       const list = document.getElementById('onlineResultsList');
       box.classList.remove('hidden');
-      list.innerHTML = `<p class="text-xs text-indigo-700 py-2">Searching Open Food Facts...</p>`;
+      list.innerHTML = `<p class="text-xs text-indigo-700 py-2">Searching validated nutrition data...</p>`;
       try {
-        const resp = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6`);
+        const resp = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,countries_tags`);
         if (!resp.ok) throw new Error();
         const data = await resp.json();
-        const products = (data.products || []).filter(p => p.product_name && p.nutriments);
-        if (!products.length) { list.innerHTML = `<p class="text-xs text-slate-600">No results found online.</p>`; return; }
-        lastOnlineResults = products.map((p, idx) => {
+        const products = (data.products || []).filter(isValidOnlineProduct);
+        products.sort((a, b) => ((b.countries_tags || []).some(c => c.includes('india')) ? 1 : 0) - ((a.countries_tags || []).some(c => c.includes('india')) ? 1 : 0));
+        if (!products.length) { list.innerHTML = `<p class="text-xs text-slate-600">No accurate nutrition entries found online. Try Scan Label or enter per-100g values.</p>`; return; }
+        lastOnlineResults = products.slice(0, 6).map((p, idx) => {
           const n = p.nutriments || {};
           return {
-            idx, name: (p.brands ? `${p.brands} — ` : '') + p.product_name, category: 'Snacks & Packaged', servingGrams: 100,
+            idx, name: (p.brands ? `${p.brands.split(',')[0]} — ` : '') + p.product_name, category: guessCategoryFromName(p.product_name), servingGrams: 100,
             calories: Math.round(Number(n['energy-kcal_100g'] || n['energy-kcal'] || 0)),
             protein: n.proteins_100g !== undefined && n.proteins_100g !== '' ? round1(n.proteins_100g) : null,
             carbs: round1(n.carbohydrates_100g || 0), sugar: round1(n.sugars_100g || 0), fat: round1(n.fat_100g || 0), fiber: round1(n.fiber_100g || 0), sodium: Math.round((Number(n.sodium_100g || 0)) * 1000), source: 'Internet'
@@ -2060,7 +2372,7 @@
         list.innerHTML = lastOnlineResults.map(item => `
           <div class="p-2.5 rounded-lg bg-white border border-indigo-100 flex items-center justify-between gap-2">
             <div class="min-w-0"><div class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(item.name)}</div><div class="text-[11px] text-slate-500">Per 100g · ${item.calories} kcal · ${item.protein !== null ? item.protein + 'g P' : 'Avg P'} · ${item.sugar}g Sug</div></div>
-            <button type="button" data-online-idx="${item.idx}" class="online-load-btn px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold shrink-0">Edit</button>
+            <button type="button" data-online-idx="${item.idx}" class="online-load-btn px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold shrink-0">Use</button>
           </div>`).join('');
       } catch (e) { list.innerHTML = `<p class="text-xs text-rose-700">Could not reach Open Food Facts right now.</p>`; }
     }
@@ -2069,8 +2381,9 @@
       const name = (document.getElementById('lblName').value || '').trim();
       const category = document.getElementById('lblCategory').value;
       const basis = document.getElementById('lblBasis').value;
-      const servingGrams = Math.max(1, Number(document.getElementById('lblServingGrams').value) || 30);
-      const qty = Math.max(0.1, Number(document.getElementById('lblQty').value) || 1);
+      const servingGrams = Math.max(1, Number(document.getElementById('lblServingGrams').value) || 100);
+      const logMode = document.getElementById('lblLogMode')?.value || 'servings';
+      const rawQty = Math.max(0.01, Number(document.getElementById('lblQty').value) || 1);
 
       const rawCal = document.getElementById('lblCal').value.trim();
       const rawPro = document.getElementById('lblPro').value.trim();
@@ -2082,6 +2395,7 @@
 
       const avg100 = getClosestAveragePer100g(name, category);
       const scaleToServing = basis === '100g' ? (servingGrams / 100) : 1;
+      const scaleTo100g = basis === '100g' ? 1 : (100 / servingGrams);
       const avgForBasis = basis === '100g' ? 1 : (servingGrams / 100);
 
       let proteinEstimated = false;
@@ -2093,29 +2407,52 @@
       const sodiumInputVal = rawSodium === '' ? 0 : Math.max(0, Number(rawSodium) || 0);
       const calInputVal = rawCal === '' ? Math.round(proInputVal * 4 + carbInputVal * 4 + fatInputVal * 9) : Math.max(0, Number(rawCal) || 0);
 
+      const per100g = {
+        calories: Math.round(calInputVal * scaleTo100g),
+        protein: round1(proInputVal * scaleTo100g),
+        carbs: round1(carbInputVal * scaleTo100g),
+        sugar: round1(sugarInputVal * scaleTo100g),
+        fat: round1(fatInputVal * scaleTo100g),
+        fiber: round1(fiberInputVal * scaleTo100g),
+        sodium: Math.round(sodiumInputVal * scaleTo100g)
+      };
+
       const perServing = {
         calories: Math.round(calInputVal * scaleToServing), protein: round1(proInputVal * scaleToServing),
         carbs: round1(carbInputVal * scaleToServing), sugar: round1(sugarInputVal * scaleToServing),
         fat: round1(fatInputVal * scaleToServing), fiber: round1(fiberInputVal * scaleToServing),
         sodium: Math.round(sodiumInputVal * scaleToServing)
       };
+
+      const qty = logMode === 'grams' ? round2(rawQty / servingGrams) : round2(rawQty);
+      const loggedGrams = logMode === 'grams' ? round1(rawQty) : round1(servingGrams * qty);
+
       const totalLogged = {
         calories: Math.round(perServing.calories * qty), protein: round1(perServing.protein * qty),
         carbs: round1(perServing.carbs * qty), sugar: round1(perServing.sugar * qty),
         fat: round1(perServing.fat * qty), fiber: round1(perServing.fiber * qty),
         sodium: Math.round(perServing.sodium * qty)
       };
-      return { name, category, meal: uiState.selectedMeal, basis, servingGrams, qty, avg100, proteinEstimated, perServing, totalLogged, rawProEmpty: rawPro === '' };
+      return { name, category, meal: uiState.selectedMeal, basis, servingGrams, logMode, rawQty, qty, loggedGrams, avg100, proteinEstimated, per100g, perServing, totalLogged, rawProEmpty: rawPro === '' };
     }
 
     function updateLabelPreview() {
       const c = getLabelFormComputed();
       const g = getCurrentData().goals;
+      const qtyLbl = document.getElementById('lblQtyLabel');
+      if (qtyLbl) qtyLbl.textContent = c.logMode === 'grams' ? 'Grams Eaten (g)' : 'Amount (×)';
+
       document.getElementById('closestAvgHint').innerHTML = c.rawProEmpty
         ? `Protein blank → auto-using <strong>${c.avg100.protein}g/100g</strong> (${escapeHtml(c.avg100.reason)}).`
         : `Using entered protein. Avg ref: <strong>${c.avg100.protein}g/100g</strong>.`;
 
-      document.getElementById('nlServingDesc').textContent = `Serving size: ${c.servingGrams}g (${c.qty}x logged)`;
+      const p100El = document.getElementById('per100gSavePreview');
+      if (p100El) {
+        const convNote = c.basis === 'serving' && c.servingGrams !== 100 ? ` (auto-converted from ${c.servingGrams}g)` : '';
+        p100El.innerHTML = `<strong>Per 100g Save Format${convNote}:</strong> ${c.per100g.calories} kcal · ${c.per100g.protein}g P · ${c.per100g.carbs}g C · ${c.per100g.sugar}g Sug · ${c.per100g.fat}g F`;
+      }
+
+      document.getElementById('nlServingDesc').textContent = `Logged: ${c.loggedGrams}g (${c.qty}× of ${c.servingGrams}g)`;
       document.getElementById('nlCal').textContent = c.totalLogged.calories;
       document.getElementById('nlFat').textContent = `${c.totalLogged.fat}g`;
       document.getElementById('nlFatDv').textContent = g.fat > 0 ? `${Math.round((c.totalLogged.fat / g.fat) * 100)}%` : '0%';
@@ -2134,7 +2471,7 @@
 
     function fillMissingWithClosestAvg() {
       const avg100 = getClosestAveragePer100g(document.getElementById('lblName').value, document.getElementById('lblCategory').value);
-      const mult = document.getElementById('lblBasis').value === '100g' ? 1 : ((Number(document.getElementById('lblServingGrams').value) || 30) / 100);
+      const mult = document.getElementById('lblBasis').value === '100g' ? 1 : ((Number(document.getElementById('lblServingGrams').value) || 100) / 100);
       if (document.getElementById('lblPro').value.trim() === '') document.getElementById('lblPro').value = round1(avg100.protein * mult);
       if (document.getElementById('lblCarb').value.trim() === '') document.getElementById('lblCarb').value = round1(avg100.carbs * mult);
       if (document.getElementById('lblSugar').value.trim() === '') document.getElementById('lblSugar').value = round1(avg100.sugar * mult);
@@ -2150,9 +2487,11 @@
     function loadItemIntoLabelEditor(item, basisMode = 'serving') {
       switchTab('label');
       document.getElementById('lblName').value = item.name || '';
-      document.getElementById('lblCategory').value = item.category || 'Snacks & Packaged';
+      const catEl = document.getElementById('lblCategory');
+      catEl.value = CATEGORIES.includes(item.category) ? item.category : 'Snacks & Packaged';
       document.getElementById('lblBasis').value = basisMode;
       document.getElementById('lblServingGrams').value = item.servingGrams || 100;
+      document.getElementById('lblLogMode').value = 'servings';
       document.getElementById('lblQty').value = 1;
       document.getElementById('lblCal').value = item.calories !== null && item.calories !== undefined ? item.calories : '';
       document.getElementById('lblPro').value = item.protein !== null && item.protein !== undefined ? item.protein : '';
@@ -2169,13 +2508,15 @@
       ['lblName', 'lblCal', 'lblPro', 'lblCarb', 'lblSugar', 'lblFat', 'lblFiber', 'lblSodium'].forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('lblCategory').value = 'Snacks & Packaged';
       document.getElementById('lblBasis').value = 'serving';
-      document.getElementById('lblServingGrams').value = 30;
+      document.getElementById('lblServingGrams').value = 100;
+      document.getElementById('lblLogMode').value = 'servings';
       document.getElementById('lblQty').value = 1;
       uiState.labelPhotoDataUrl = '';
       document.getElementById('lblPhotoInput').value = '';
       document.getElementById('lblPhotoPreviewWrap').classList.add('hidden');
       document.getElementById('ocrStatusBox').classList.add('hidden');
       document.getElementById('ocrRawDetails').classList.add('hidden');
+      document.getElementById('ocrQualityBanner').classList.add('hidden');
       document.getElementById('nlSourceTag').textContent = 'Label';
       updateLabelPreview();
     }
@@ -2183,24 +2524,134 @@
     function renderSavedProducts() {
       const products = getCurrentData().customProducts;
       document.getElementById('savedCountBadge').textContent = products.length;
+      const chipsEl = document.getElementById('savedCategoryChips');
       const list = document.getElementById('savedProductsList');
+
+      const counts = { All: products.length };
+      products.forEach(p => {
+        const c = p.category || 'Others';
+        counts[c] = (counts[c] || 0) + 1;
+      });
+      const activeCats = ['All', ...CATEGORIES.filter(c => c !== 'All' && counts[c] > 0)];
+      if (!activeCats.includes(uiState.selectedSavedCategory)) uiState.selectedSavedCategory = 'All';
+
+      if (chipsEl) {
+        chipsEl.innerHTML = activeCats.map(cat => `
+          <button type="button" data-saved-cat="${escapeHtml(cat)}" class="saved-cat-chip px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${uiState.selectedSavedCategory === cat ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">
+            ${escapeHtml(cat)} (${counts[cat] || 0})
+          </button>`).join('');
+      }
+
       if (!products.length) {
-        list.innerHTML = `<div class="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">No saved products yet. Scan a biscuit/snack label and tap <strong>Save Product</strong>.</div>`;
+        list.innerHTML = `<div class="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">No saved products yet. Add or scan any food — it automatically converts and saves in <strong>per 100g</strong> format.</div>`;
         return;
       }
-      list.innerHTML = products.map(prod => `
-        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(prod.name)}</div>
-            <div class="text-[11px] text-slate-500">${prod.servingGrams}g · ${prod.calories} kcal · ${prod.protein}g P · ${prod.sugar || 0}g Sug</div>
+
+      const filtered = uiState.selectedSavedCategory === 'All'
+        ? products
+        : products.filter(p => (p.category || 'Others') === uiState.selectedSavedCategory);
+
+      const groups = {};
+      filtered.forEach(prod => {
+        const cat = prod.category || 'Others';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(prod);
+      });
+
+      list.innerHTML = Object.entries(groups).map(([cat, items]) => `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">${escapeHtml(cat)}</span>
+            <span class="text-[10px] font-semibold text-slate-400">${items.length} item${items.length > 1 ? 's' : ''}</span>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-saved-action="add" data-id="${prod.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">+ Log</button>
-            <button type="button" data-saved-action="edit" data-id="${prod.id}" class="p-1.5 rounded-lg text-slate-500 border border-slate-200"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            <button type="button" data-saved-action="delete" data-id="${prod.id}" class="p-1.5 rounded-lg text-rose-500 border border-slate-200"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <div class="space-y-2">
+            ${items.map(prod => `
+              <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(prod.name)}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">${prod.servingGrams}g</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${prod.calories} kcal · ${prod.protein}g P · ${prod.carbs || 0}g C · ${prod.sugar || 0}g Sug · ${prod.fat || 0}g F</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${prod.servingGrams !== 100 ? `<button type="button" data-saved-action="to100g" data-id="${prod.id}" title="Convert to Per 100g" class="px-2 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">→100g</button>` : ''}
+                  <button type="button" data-saved-action="add" data-id="${prod.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">+ g / ×</button>
+                  <button type="button" data-saved-action="edit" data-id="${prod.id}" class="p-1.5 rounded-lg text-slate-500 border border-slate-200"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-saved-action="delete" data-id="${prod.id}" class="p-1.5 rounded-lg text-rose-500 border border-slate-200"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`).join('')}
           </div>
         </div>`).join('');
       lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 8b. CUSTOM PORTION PICKER (EXACT GRAMS OR DECIMAL MULTIPLIER)
+    // =========================================================================
+    let apItem = null;
+    let apMode = 'grams';
+
+    function openAmountPicker(item) {
+      apItem = item;
+      const baseG = Math.max(1, Number(item.servingGrams) || 100);
+      apMode = item.defaultLogMode === 'mult' ? 'mult' : (baseG === 100 ? 'grams' : 'mult');
+
+      document.getElementById('apFoodName').textContent = item.name;
+      document.getElementById('apBaseDesc').textContent = `Base: ${item.servingLabel || (baseG + 'g')} (${baseG}g) · ${item.calories} kcal · ${item.protein}g P`;
+      setAmountPickerMode(apMode, true);
+      document.getElementById('amountPickerModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function setAmountPickerMode(mode, resetVal = false) {
+      apMode = mode;
+      const baseG = Math.max(1, Number(apItem?.servingGrams) || 100);
+      const inputEl = document.getElementById('apAmountInput');
+      const curVal = parseFloat(inputEl.value) || 0;
+
+      const gBtn = document.getElementById('apModeGramsBtn');
+      const mBtn = document.getElementById('apModeMultBtn');
+      if (mode === 'grams') {
+        gBtn.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        mBtn.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600';
+        document.getElementById('apInputLabel').textContent = 'Enter Exact Grams';
+        document.getElementById('apUnitSuffix').textContent = 'g';
+        inputEl.step = '1';
+        inputEl.value = resetVal ? baseG : Math.max(1, Math.round((curVal || 1) * baseG));
+        document.getElementById('apQuickChips').innerHTML = [50, 100, 150, 200, 250].map(g =>
+          `<button type="button" data-ap-chip="${g}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-xs font-bold text-slate-700">${g}g</button>`
+        ).join('');
+      } else {
+        mBtn.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        gBtn.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600';
+        document.getElementById('apInputLabel').textContent = 'Enter Multiplier (e.g. 1.55)';
+        document.getElementById('apUnitSuffix').textContent = '×';
+        inputEl.step = '0.01';
+        inputEl.value = resetVal ? 1 : round2((curVal || baseG) / baseG);
+        document.getElementById('apQuickChips').innerHTML = [0.5, 1, 1.25, 1.5, 2].map(m =>
+          `<button type="button" data-ap-chip="${m}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-xs font-bold text-slate-700">${m}×</button>`
+        ).join('');
+      }
+      updateAmountPickerPreview();
+    }
+
+    function updateAmountPickerPreview() {
+      if (!apItem) return;
+      const baseG = Math.max(1, Number(apItem.servingGrams) || 100);
+      const val = Math.max(0.01, parseFloat(document.getElementById('apAmountInput').value) || 0);
+      const mult = apMode === 'grams' ? (val / baseG) : val;
+      const totalG = apMode === 'grams' ? round1(val) : round1(val * baseG);
+
+      document.getElementById('apEquivalentText').textContent = apMode === 'grams'
+        ? `= ${round2(mult)}× of ${baseG}g`
+        : `= ${totalG}g total`;
+
+      document.getElementById('apPrevCal').textContent = Math.round((apItem.calories || 0) * mult);
+      document.getElementById('apPrevPro').textContent = `${round1((apItem.protein || 0) * mult)}g`;
+      document.getElementById('apPrevCarb').textContent = `${round1((apItem.carbs || 0) * mult)}g`;
+      document.getElementById('apPrevSug').textContent = `${round1((apItem.sugar || 0) * mult)}g`;
+      document.getElementById('apPrevFat').textContent = `${round1((apItem.fat || 0) * mult)}g`;
     }
 
     function renderMealFilterBar() {
@@ -2252,7 +2703,7 @@
             <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
               <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
                 <button type="button" data-log-action="dec" data-id="${item.id}" class="px-2 py-1 text-xs font-bold">−</button>
-                <span class="px-2 text-xs font-bold min-w-[2.4rem] text-center">${q}x</span>
+                <button type="button" data-log-action="edit" data-id="${item.id}" title="Edit grams or decimal" class="px-2 py-1 text-xs font-bold min-w-[3.2rem] text-center">${round2(q)}×${item.servingGrams ? ` · ${Math.round(item.servingGrams * q)}g` : ''}</button>
                 <button type="button" data-log-action="inc" data-id="${item.id}" class="px-2 py-1 text-xs font-bold">+</button>
               </div>
               <button type="button" data-log-action="edit" data-id="${item.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Edit</button>
@@ -2409,8 +2860,24 @@
         });
       });
       document.getElementById('aiResultContainer').addEventListener('click', (e) => {
+        const pickBtn = e.target.closest('[data-ai-pick]');
+        if (pickBtn) {
+          selectedAiIdx = Number(pickBtn.dataset.aiPick) || 0;
+          renderAiResultCard(document.getElementById('aiQueryInput').value.trim());
+          return;
+        }
         if (!lastAiResult) return;
         if (e.target.closest('#aiAddDirectBtn')) addFoodToLog({ ...lastAiResult, meal: uiState.selectedMeal });
+        if (e.target.closest('#aiSave100gBtn')) {
+          const p100 = normalizeItemToPer100g(lastAiResult.baseCandidate || lastAiResult);
+          getCurrentData().customProducts.unshift({
+            id: uid(), name: p100.name, category: p100.category || guessCategoryFromName(p100.name),
+            servingLabel: '100g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams',
+            calories: p100.calories, protein: p100.protein ?? 0, carbs: p100.carbs, sugar: p100.sugar,
+            fat: p100.fat, fiber: p100.fiber, sodium: p100.sodium, source: 'AI Lookup'
+          });
+          saveStore(); renderSavedProducts(); showToast(`Saved "${p100.name}" (per 100g).`);
+        }
         if (e.target.closest('#aiEditLabelBtn')) loadItemIntoLabelEditor(lastAiResult, 'serving');
       });
 
@@ -2497,7 +2964,7 @@
         if (e.target.closest('#emptyTryOnlineBtn')) { searchOpenFoodFacts(); return; }
         const btn = e.target.closest('[data-action]'); if (!btn) return;
         const item = FOOD_DB.find(f => f.id === btn.dataset.id); if (!item) return;
-        if (btn.dataset.action === 'quick-add') addFoodToLog({ ...item, meal: uiState.selectedMeal, quantity: 1 });
+        if (btn.dataset.action === 'pick-amount' || btn.dataset.action === 'quick-add') openAmountPicker(item);
         else if (btn.dataset.action === 'load-label') loadItemIntoLabelEditor(item, 'serving');
       });
       document.getElementById('onlineResultsList').addEventListener('click', (e) => {
@@ -2506,10 +2973,25 @@
         if (item) { loadItemIntoLabelEditor(item, '100g'); showToast('Loaded into Label Editor.'); }
       });
 
-      // Scan Label + OCR
-      ['lblName', 'lblCategory', 'lblBasis', 'lblServingGrams', 'lblQty', 'lblCal', 'lblPro', 'lblCarb', 'lblSugar', 'lblFat', 'lblFiber', 'lblSodium'].forEach(id => {
-        document.getElementById(id).addEventListener('input', updateLabelPreview);
-        document.getElementById(id).addEventListener('change', updateLabelPreview);
+      // Scan Label + OCR + Auto Category Suggestion
+      ['lblName', 'lblCategory', 'lblBasis', 'lblServingGrams', 'lblLogMode', 'lblQty', 'lblCal', 'lblPro', 'lblCarb', 'lblSugar', 'lblFat', 'lblFiber', 'lblSodium'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', updateLabelPreview);
+        el.addEventListener('change', updateLabelPreview);
+      });
+      document.getElementById('lblName').addEventListener('blur', () => {
+        const nm = document.getElementById('lblName').value.trim();
+        if (nm) {
+          document.getElementById('lblCategory').value = guessCategoryFromName(nm);
+          updateLabelPreview();
+        }
+      });
+      document.getElementById('lblLogMode').addEventListener('change', () => {
+        const mode = document.getElementById('lblLogMode').value;
+        const sg = Math.max(1, Number(document.getElementById('lblServingGrams').value) || 100);
+        document.getElementById('lblQty').value = mode === 'grams' ? sg : 1;
+        updateLabelPreview();
       });
       document.getElementById('fillClosestAvgBtn').addEventListener('click', fillMissingWithClosestAvg);
       document.getElementById('resetLabelFormBtn').addEventListener('click', resetLabelForm);
@@ -2547,20 +3029,55 @@
         const c = getLabelFormComputed();
         if (!c.name) { showToast('Enter a product name first.'); document.getElementById('lblName').focus(); return; }
         getCurrentData().customProducts.unshift({
-          id: uid(), name: c.name, category: c.category, servingLabel: `${c.servingGrams}g`, servingGrams: c.servingGrams, unitCount: 1,
-          calories: c.perServing.calories, protein: c.perServing.protein, carbs: c.perServing.carbs, sugar: c.perServing.sugar,
-          fat: c.perServing.fat, fiber: c.perServing.fiber, sodium: c.perServing.sodium, source: 'Label', proteinEstimated: c.proteinEstimated
+          id: uid(), name: c.name, category: c.category, servingLabel: '100g', servingGrams: 100, unitCount: 1, defaultLogMode: 'grams',
+          calories: c.per100g.calories, protein: c.per100g.protein, carbs: c.per100g.carbs, sugar: c.per100g.sugar,
+          fat: c.per100g.fat, fiber: c.per100g.fiber, sodium: c.per100g.sodium, source: 'Label (100g)', proteinEstimated: c.proteinEstimated
         });
-        saveStore(); renderSavedProducts(); showToast(`Saved "${c.name}".`);
+        saveStore(); renderSavedProducts();
+        const convNote = c.basis === 'serving' && c.servingGrams !== 100 ? ` (converted from ${c.servingGrams}g → 100g)` : ' (per 100g)';
+        showToast(`Saved "${c.name}"${convNote}.`);
+      });
+
+      document.getElementById('savedAddNewBtn').addEventListener('click', () => { resetLabelForm(); switchTab('label'); });
+      document.getElementById('savedCategoryChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.saved-cat-chip'); if (!btn) return;
+        uiState.selectedSavedCategory = btn.dataset.savedCat;
+        renderSavedProducts();
       });
 
       document.getElementById('savedProductsList').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-saved-action]'); if (!btn) return;
         const products = getCurrentData().customProducts;
-        const prod = products.find(p => p.id === btn.dataset.id); if (!prod) return;
-        if (btn.dataset.savedAction === 'add') addFoodToLog({ ...prod, meal: uiState.selectedMeal, quantity: 1 });
-        else if (btn.dataset.savedAction === 'edit') loadItemIntoLabelEditor(prod, 'serving');
+        const idx = products.findIndex(p => p.id === btn.dataset.id); if (idx === -1) return;
+        const prod = products[idx];
+        if (btn.dataset.savedAction === 'add') openAmountPicker(prod);
+        else if (btn.dataset.savedAction === 'to100g') {
+          products[idx] = { ...normalizeItemToPer100g(prod), id: prod.id, defaultLogMode: 'grams' };
+          saveStore(); renderSavedProducts(); showToast(`Converted "${prod.name}" to per 100g.`);
+        }
+        else if (btn.dataset.savedAction === 'edit') loadItemIntoLabelEditor(prod, prod.servingGrams === 100 ? '100g' : 'serving');
         else if (btn.dataset.savedAction === 'delete') { getCurrentData().customProducts = products.filter(p => p.id !== prod.id); saveStore(); renderSavedProducts(); }
+      });
+
+      // Custom Portion Picker Modal Events
+      const closeAp = () => document.getElementById('amountPickerModal').classList.add('hidden');
+      document.getElementById('closeAmountPickerBtn').addEventListener('click', closeAp);
+      document.getElementById('cancelAmountPickerBtn').addEventListener('click', closeAp);
+      document.getElementById('apModeGramsBtn').addEventListener('click', () => setAmountPickerMode('grams'));
+      document.getElementById('apModeMultBtn').addEventListener('click', () => setAmountPickerMode('mult'));
+      document.getElementById('apAmountInput').addEventListener('input', updateAmountPickerPreview);
+      document.getElementById('apQuickChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ap-chip]'); if (!btn) return;
+        document.getElementById('apAmountInput').value = btn.dataset.apChip;
+        updateAmountPickerPreview();
+      });
+      document.getElementById('confirmAmountPickerBtn').addEventListener('click', () => {
+        if (!apItem) return;
+        const baseG = Math.max(1, Number(apItem.servingGrams) || 100);
+        const val = Math.max(0.01, parseFloat(document.getElementById('apAmountInput').value) || 0);
+        const mult = apMode === 'grams' ? round2(val / baseG) : round2(val);
+        addFoodToLog({ ...apItem, meal: uiState.selectedMeal, quantity: mult });
+        closeAp();
       });
 
       document.getElementById('mealFilterBar').addEventListener('click', (e) => {
@@ -2631,15 +3148,32 @@
         saveStore(); refreshAllViews(); closeGoals(); showToast('Daily goals updated.');
       });
 
-      // Edit Modal
+      // Edit Modal (Bidirectional Decimal Multiplier <-> Exact Grams)
       const closeEdit = () => document.getElementById('editItemModal').classList.add('hidden');
       document.getElementById('closeEditModalBtn').addEventListener('click', closeEdit);
       document.getElementById('cancelEditModalBtn').addEventListener('click', closeEdit);
+      document.getElementById('editQty').addEventListener('input', () => {
+        const item = getActiveDayLog().find(x => x.id === document.getElementById('editItemId').value);
+        const baseG = Math.max(1, Number(item?.servingGrams) || 100);
+        const q = parseFloat(document.getElementById('editQty').value) || 0;
+        document.getElementById('editGramsInput').value = q > 0 ? Math.round(q * baseG) : '';
+        document.getElementById('editGramsHint').textContent = q > 0 ? `${Math.round(q * baseG)}g` : '';
+      });
+      document.getElementById('editGramsInput').addEventListener('input', () => {
+        const item = getActiveDayLog().find(x => x.id === document.getElementById('editItemId').value);
+        const baseG = Math.max(1, Number(item?.servingGrams) || 100);
+        const gVal = parseFloat(document.getElementById('editGramsInput').value) || 0;
+        if (gVal > 0) {
+          const q = round2(gVal / baseG);
+          document.getElementById('editQty').value = q;
+          document.getElementById('editGramsHint').textContent = `${Math.round(gVal)}g`;
+        }
+      });
       document.getElementById('saveEditItemBtn').addEventListener('click', () => {
         const item = getActiveDayLog().find(x => x.id === document.getElementById('editItemId').value); if (!item) return;
         item.name = (document.getElementById('editName').value || '').trim() || item.name;
         item.meal = document.getElementById('editMeal').value;
-        item.quantity = Math.max(0.25, round1(document.getElementById('editQty').value || 1));
+        item.quantity = Math.max(0.01, round2(document.getElementById('editQty').value || 1));
         item.calories = Math.max(0, Math.round(Number(document.getElementById('editCal').value) || 0));
         const rawPro = document.getElementById('editPro').value.trim();
         if (rawPro === '') {
@@ -2675,7 +3209,11 @@
       document.getElementById('editItemId').value = item.id;
       document.getElementById('editName').value = item.name;
       document.getElementById('editMeal').value = MEAL_TYPES.some(m => m.id === item.meal) ? item.meal : 'Others';
-      document.getElementById('editQty').value = item.quantity;
+      document.getElementById('editQty').value = round2(item.quantity || 1);
+      const baseG = Math.max(1, Number(item.servingGrams) || 100);
+      const totalG = Math.round((Number(item.quantity) || 1) * baseG);
+      document.getElementById('editGramsInput').value = totalG;
+      document.getElementById('editGramsHint').textContent = `${totalG}g`;
       document.getElementById('editCal').value = item.calories;
       document.getElementById('editPro').value = item.protein;
       document.getElementById('editCarb').value = item.carbs;
@@ -2688,6 +3226,17 @@
     // =========================================================================
     // 10. BOOTSTRAP
     // =========================================================================
+    // Disable pinch-zoom & double-tap zoom on iOS Safari
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => {
+      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
+
     window.addEventListener('DOMContentLoaded', () => {
       loadStore();
       initCharts();
